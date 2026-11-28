@@ -129,6 +129,16 @@ try {
     const tl = decodeURIComponent(String(await page.evaluate(() => window.__opened)));
     check(`[${vp}] 인재 채용: 트랙·별도 계약·후보자 정보 안내`, tl.includes('[인재 채용]') && tl.includes('별도 계약') && tl.includes('후보자 이력서'), tl.slice(0, 80));
 
+    // 은퇴자금 계산기: 기준 예시와 경계값 (docs/CALCULATORS.md C-01)
+    await page.goto(base + '/personal#calc');
+    const setR = (id, v) => page.$eval('#' + id, (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    await setR('age', 45); await setR('ret', 62); await setR('need', 300); await setR('pen', 120);
+    check(`[${vp}] 계산기 C-01 기준 예시 (부족 180만원×336개월=6.0억원)`, (await page.textContent('#r_big')) === '6.0억원' && (await page.textContent('#r_pct')) === '40%', await page.textContent('#r_big'));
+    await setR('pen', 300);
+    check(`[${vp}] 계산기 C-01 경계 (연금 ≥ 생활비 → 0)`, (await page.textContent('#r_big')) === '0만원' && (await page.textContent('#r_pct')) === '100%', await page.textContent('#r_big'));
+    await setR('age', 64); await setR('ret', 50);
+    check(`[${vp}] 계산기 C-01 반례 (은퇴 나이 < 현재 나이 → 현재+1세로 보정)`, (await page.textContent('#o_ret')) === '65세', await page.textContent('#o_ret'));
+
     // 3분 점검 → 결과
     await page.goto(base + '/');
     await page.click('#dx [data-t="corp"]');

@@ -1,4 +1,4 @@
-# 제품 Gap 분석 — Engineering Instruction v2.0 기준 (2026-11-28)
+# 제품 Gap 분석 — Engineering Instruction v2.0 · vNext Delta 기준 (2026-11-28)
 
 기준: Notion LLM START HERE(2026-11-28 갱신), P01·P08 Project Guide, 2026-11-27 제품 코드·보안 감사.
 상태 표기: PASS / FAIL / BLOCKED(원본·권한 없음) / NOT RUN / HOLD(Release Gate 미통과).
@@ -41,3 +41,40 @@
 2. 인재 채용 자문의 계약 주체·수수료 구조 공개 범위, 회사명 표기 여부
 3. 트랙별 캘린더를 나눌지 (현재 단일)
 4. Scout 원본 소스 연결 방식 (Cloudflare Pages → Settings)
+
+## 4. vNext Delta 추가 감사 (2026-11-28)
+
+### Corporate Signal Engine — Notion 30 Account Pilot 5개 DB (읽기 전용 조회)
+| vNext 필수 항목 | 기존 필드 | 상태 |
+|---|---|---|
+| 기업 식별자 | `Company ID`(내부 자동번호), 회사명 | **사업자·법인등록번호 없음** → 동명 기업·잘못된 식별 방지 불가 |
+| 출처 / 발생일 | Signals `Source URL`, `Signal Date` | 필드 있음. **실데이터 4건 모두 비어 있음** |
+| Evidence / Signal / Hypothesis | `Evidence Level`, `Signal`, `Hypothesis`, `Interpretation` | 대응됨 |
+| Alternative Explanation | 없음 (`Interpretation`에 섞임) | 누락 |
+| Need Validation | `Validation Status`, `Validation Evidence`, Needs `Need Stage` | 대응됨 |
+| Buyer·예산·시점·권한·Mandate 분리 | Needs `Person`, `Urgency`, `Permission`, `Need Stage=AUTHORIZED` | **예산(Budget)·결정권자(Buyer/Authority) 별도 필드 없음** |
+| Routing / Action / Outcome | Needs `Route Type/Status`, Companies `Next Action`, Outcomes | 대응됨. Route Type에 `헤드헌팅`·`보험/대표재무`가 ICM 기업자문과 같은 표에 섞임 → 사업별 보수·권한 분리 필요 |
+| 중복·오래된 정보 | — | 회사명 정규화 중복 0건 (6건 중). 오래된 Signal 판단은 날짜가 비어 불가 |
+
+현장 수치 (2026-11-28 조회): Companies **6/30**, 접촉 기록 0건(Last Contact 전부 비어 있음), Signals 4건(출처·날짜 0건), Interactions 1건(Meaningful 0), Needs 0건.
+→ 병목은 엔진 기능이 아니라 **접촉 실행**입니다. 신규 필드·DB 추가보다 기존 6개 기업 접촉과 Signal 출처 입력이 먼저입니다 (Build Freeze 원칙과 일치).
+Outcomes 표 집계는 Notion 요금제 제한(다중 원본 SQL 불가)으로 조회하지 못했습니다.
+
+### 사업자주치의AI
+- ICM 18영역 정의 확인 (Master): 전략, BM, 재무, 현금흐름, 원가, 신용, 세무회계, 법률, 노무, 인재, 생산품질, 공급망, 고객마케팅, 기술R&D, 위험, 제도혜택, 기업가치, 승계.
+- 기존 자산: Notion "법인 종합경영진단 체크리스트"(8영역 54항목, 2026-04), 배포본 단일 HTML(원본 없음).
+- Gap: 18영역 ↔ 8영역 54항목 매핑 없음, 업종별 첫 질문·진단규칙·직접/위임 구분 미정의. 원본 소스 없이 코드 변경 불가 → BLOCKED.
+
+### 재무X레이
+- 계산기 등록부: `docs/CALCULATORS.md` (사이트 C-01 공개, Scout 파라미터 7개 재확인 필요).
+- 배포 번들 모듈 24개(개인·법인 혼재: inctax, inherit, retirement, gajigup, succession, insurance 등). 개인/법인 분리·현상유지/보완/변경/무조치 대안 지원 여부는 원본 확보 후 감사.
+
+### Digital Branch (SHIP → Referral 단계 대응)
+| 단계 | 사이트 기능 | 상태 |
+|---|---|---|
+| SHIP | About·포트폴리오·Intelligence 글 | 있음 |
+| Prospecting | RSS·채널 초안(UTM) | 측정 없음 (분석 도구 미도입) |
+| TA | Google 캘린더 예약, 4단계 요청(트랙 태그) | 있음 |
+| AP / Fact & Feeling Finding | 3분 점검, 상담 준비 안내 | 있음 (저장 없음) |
+| Needs Analysis ~ Closing | 사이트 범위 밖 (상담·승인 전산) | 의도된 제외 |
+| Delivery / Service / Referral | 없음 | CRM·승인 전산 영역. 사이트는 "소개하기" 경로만 후보 |
