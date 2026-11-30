@@ -15,6 +15,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import urllib.parse
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,7 +45,7 @@ for a in ALL:
     if not re.fullmatch(r'[a-z0-9-]+', a['slug']):
         sys.exit(f"{a['slug']}: slug 는 영문 소문자·숫자·하이픈만")
 
-TRACKS = {'corp': '기업자문', 'personal': '개인·법인 재무', 'talent': '인재 채용'}
+TRACKS = {'corp': '기업자문', 'personal': '개인·법인 재무', 'talent': '인재 채용', 'any': '분야 미정'}
 for a in PUB:
     if a.get('format') != 'v2':
         continue
@@ -192,9 +193,10 @@ def article_page(a):
             {'@type': 'ListItem', 'position': 1, 'name': '홈', 'item': BASE + '/'},
             {'@type': 'ListItem', 'position': 2, 'name': 'Intelligence', 'item': BASE + '/intelligence'},
             {'@type': 'ListItem', 'position': 3, 'name': a['title'], 'item': BASE + url}]}
-    topic = esc(a.get('topic', cat))
+    topic = urllib.parse.quote(a.get('topic', cat))
     track = a.get('track', 'corp' if a['category'] in ('business', 'policy', 'capital', 'global', 'ax') else 'personal')
-    book = f"/booking?type={track}&amp;topic={topic}&amp;ref={a['slug']}"
+    book = (f"/booking?topic={topic}&amp;ref={a['slug']}" if track == 'any'
+            else f"/booking?type={track}&amp;topic={topic}&amp;ref={a['slug']}")
     title = f"{a['title']} | Human MCP Intelligence"
     return f'''<!doctype html>
 <html lang="ko">
