@@ -129,6 +129,29 @@ try {
     const tl = decodeURIComponent(String(await page.evaluate(() => window.__opened)));
     check(`[${vp}] 인재 채용: 트랙·별도 계약·후보자 정보 안내`, tl.includes('[인재 채용]') && tl.includes('별도 계약') && tl.includes('후보자 이력서'), tl.slice(0, 80));
 
+    // 글 → 상담 요청: 트랙·참고한 글 전달 (분석 도구 없는 유입 측정)
+    await page.goto(base + '/intelligence/minimum-wage-2027');
+    check(`[${vp}] v2 글: 선택지 비교·반론·첫 질문 섹션`, (await page.locator('h2:text("선택지 비교")').count()) === 1 && (await page.locator('h2:text("반론과 아직 모르는 것")').count()) === 1 && (await page.locator('td:text("D. 아무것도 하지 않기")').count()) === 1);
+    check(`[${vp}] v2 글: 공개 허락 없는 경험 문단 미노출`, (await page.locator('h2:text("현장에서 본 것")').count()) === 0);
+    const cta = await page.getAttribute('.rail .btn-gold', 'href');
+    await page.goto(base + '/booking');
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(base + cta);
+    await page.evaluate(() => { window.__opened = null; window.HMCP_OPEN = (u) => { window.__opened = u; }; });
+    await page.click('[data-a="next"]');
+    await page.click('.day >> nth=0');
+    await page.click('.slot >> nth=0');
+    await page.click('[data-a="next"]');
+    await page.fill('#name', '시험');
+    await page.fill('#tel', '010-0000-0000');
+    await page.check('#c1');
+    await page.check('#c2');
+    await page.click('[data-a="next"]');
+    const rf = decodeURIComponent(String(await page.evaluate(() => window.__opened)));
+    check(`[${vp}] 글 CTA → 기업자문 트랙 + 참고한 글 기록`, rf.includes('[기업자문]') && rf.includes('참고한 글: minimum-wage-2027') && rf.includes('인건비'), rf.slice(0, 120));
+    await page.goto(base + '/booking');
+    await page.evaluate(() => sessionStorage.clear());
+
     // 은퇴자금 계산기: 기준 예시와 경계값 (docs/CALCULATORS.md C-01)
     await page.goto(base + '/personal#calc');
     const setR = (id, v) => page.$eval('#' + id, (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);

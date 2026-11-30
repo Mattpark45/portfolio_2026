@@ -44,6 +44,24 @@ for a in ALL:
     if not re.fullmatch(r'[a-z0-9-]+', a['slug']):
         sys.exit(f"{a['slug']}: slug 는 영문 소문자·숫자·하이픈만")
 
+TRACKS = {'corp': '기업자문', 'personal': '개인·법인 재무', 'talent': '인재 채용'}
+for a in PUB:
+    if a.get('format') != 'v2':
+        continue
+    need = ['decision_event', 'icp', 'track', 'options', 'counter', 'unknowns', 'first_questions', 'ad_review']
+    miss = [k for k in need if not a.get(k)]
+    if miss:
+        sys.exit(f"{a['slug']}: v2 필수 항목 누락 {miss}")
+    if a['track'] not in TRACKS:
+        sys.exit(f"{a['slug']}: track 은 {list(TRACKS)} 중 하나")
+    if not any(o.get('no_action') for o in a['options']):
+        sys.exit(f"{a['slug']}: 선택지에 '무조치'가 없음")
+    if '미판단' in a['ad_review']:
+        sys.exit(f"{a['slug']}: 광고심의 해당 여부를 사람이 판단해야 공개 가능")
+    exp = a.get('experience')
+    if exp and exp.get('consent') is not True and exp.get('text'):
+        print(f"  {a['slug']}: 경험 문단 공개 허락 없음 → 본문에서 제외")
+
 PUB.sort(key=lambda a: (a['published'], a.get('priority', 0)), reverse=True)
 
 
@@ -114,6 +132,28 @@ def section_html(raw):
     return s
 
 
+def v2_sections(a):
+    """결정 순간 · 선택지(무조치 포함) · 반론 · 경험(허락 시) · 첫 질문. 본문 섹션 앞뒤에 배치."""
+    head = [{'h': '이 글이 맞는 상황', 'html': f'<p><strong>결정 순간</strong> — {esc(a["decision_event"])}</p><p><strong>이런 분께</strong> — {esc(a["icp"])}</p>'}]
+    exp = a.get('experience') or {}
+    if exp.get('text') and exp.get('consent') is True:
+        kind = '직접 겪은 일' if exp.get('kind') == 'direct' else '상담·현장에서 본 사례 (특정되지 않게 바꿈)'
+        head.append({'h': '현장에서 본 것', 'html': f'<div class="fi"><div class="i"><span class="lbl">{kind}</span><br>{esc(exp["text"])}</div></div>'})
+    rows = ''.join(
+        f'<tr><td>{esc(o["name"])}</td><td>{esc(o["fit"])}</td><td>{esc(o["cost"])}</td><td>{esc(o["risk"])}</td><td>{esc(o["who"])}</td></tr>'
+        for o in a['options'])
+    tail = [
+        {'h': '선택지 비교', 'html': '<div class="scroll-x"><table class="cmp"><caption>표. 선택지별 비교 (아무것도 하지 않는 경우 포함)</caption>'
+            '<thead><tr><th>선택지</th><th>맞는 회사</th><th>비용·노력</th><th>위험</th><th>확인할 사람</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></div>'},
+        {'h': '반론과 아직 모르는 것', 'html': '<p><strong>반론</strong></p><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in a['counter']) + '</ul>'
+            '<p><strong>이 글이 확인하지 못한 것</strong></p><ul>' + ''.join(f'<li>{esc(x)}</li>' for x in a['unknowns']) + '</ul>'},
+        {'h': '첫 상담에서 여쭤보는 질문', 'html': '<p>정답을 먼저 드리기보다 아래부터 함께 확인합니다. 미리 생각해 오시면 30분을 더 알차게 쓸 수 있습니다.</p><ol>' + ''.join(f'<li>{esc(x)}</li>' for x in a['first_questions']) + '</ol>'},
+    ]
+    a['_v2_tail'] = tail
+    return head
+
+
 def related(a):
     same = [x for x in PUB if x is not a and x['category'] == a['category']]
     other = [x for x in PUB if x is not a and x not in same]
@@ -123,9 +163,15 @@ def related(a):
 def article_page(a):
     url = f"/intelligence/{a['slug']}"
     cat = CATS[a['category']]
-    secs = a['sections']
+    secs = list(a['sections'])
+    if a.get('format') == 'v2':
+        secs = v2_sections(a) + secs
     toc = ''.join(f'<li><a href="#s{i+1}">{esc(s["h"])}</a></li>' for i, s in enumerate(secs))
     toc += f'<li><a href="#s{len(secs)+1}">출처</a></li>'
+    if a.get('_v2_tail'):
+        secs = secs + a.pop('_v2_tail')
+        toc = ''.join(f'<li><a href="#s{i+1}">{esc(s["h"])}</a></li>' for i, s in enumerate(secs))
+        toc += f'<li><a href="#s{len(secs)+1}">출처</a></li>'
     body = ''.join(f'\n<h2 id="s{i+1}">{esc(s["h"])}</h2>\n{section_html(s["html"])}' for i, s in enumerate(secs))
     srcs = ''.join(
         f'<li id="r{i+1}">{esc(s["label"])}' + (f' — <a href="{esc(s["url"])}" target="_blank" rel="noopener">원문</a>' if s.get('url') else '') + '</li>'
@@ -147,6 +193,8 @@ def article_page(a):
             {'@type': 'ListItem', 'position': 2, 'name': 'Intelligence', 'item': BASE + '/intelligence'},
             {'@type': 'ListItem', 'position': 3, 'name': a['title'], 'item': BASE + url}]}
     topic = esc(a.get('topic', cat))
+    track = a.get('track', 'corp' if a['category'] in ('business', 'policy', 'capital', 'global', 'ax') else 'personal')
+    book = f"/booking?type={track}&amp;topic={topic}&amp;ref={a['slug']}"
     title = f"{a['title']} | Human MCP Intelligence"
     return f'''<!doctype html>
 <html lang="ko">
@@ -214,7 +262,7 @@ def article_page(a):
     <aside class="rail" aria-label="관련 서비스">
       <div class="box svc"><h4>관련 서비스</h4><b>{esc(svc_name)}</b><p>이 글의 주제를 우리 회사·우리 가족 상황에 맞춰 함께 정리합니다.</p><a class="link-arrow" href="{esc(svc_url)}">서비스 알아보기</a></div>
       <div class="box svc"><h4>새 글 받아보기</h4><b>Intelligence 브리핑</b><p>새 글과 정책 변화를 정리해 보내 드립니다. 영업 연락은 하지 않습니다.</p><a class="link-arrow" href="/intelligence#subscribe">구독 안내</a></div>
-      <div class="box soft on-dark"><h4>우리 상황이 궁금하다면</h4><p>30분 동안 상황을 듣고 정리 방향을 말씀드립니다. 상담 후 계약을 권하지 않습니다.</p><a class="btn btn-gold" href="/booking?topic={topic}">30분 첫 상담 예약</a></div>
+      <div class="box soft on-dark"><h4>우리 상황이 궁금하다면</h4><p>30분 동안 상황을 듣고 정리 방향을 말씀드립니다. 상담 후 계약을 권하지 않습니다.</p><a class="btn btn-gold" href="{book}">30분 첫 상담 예약</a></div>
     </aside>
   </div>
 </article>
