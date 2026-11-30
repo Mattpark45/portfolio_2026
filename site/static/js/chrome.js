@@ -68,4 +68,18 @@
       if (t) io.observe(t)
     })
   }
+
+  // 유입 경로(UTM) 보관: 첫 방문 페이지의 utm_* 를 이 탭에만 보관 (개인정보 아님, 서버 전송 없음)
+  try {
+    var sp = new URLSearchParams(location.search)
+    if (sp.get('utm_source')) {
+      var u = {}
+      ;['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(function (k) {
+        var v = sp.get(k)
+        if (v && /^[\w.\-]{1,60}$/.test(v)) u[k] = v
+      })
+      u.landing = location.pathname.slice(0, 80)
+      sessionStorage.setItem('hmcp_utm', JSON.stringify(u))
+    }
+  } catch (e) {}
 })()

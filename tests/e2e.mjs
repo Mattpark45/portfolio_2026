@@ -133,9 +133,9 @@ try {
     await page.goto(base + '/intelligence/minimum-wage-2027');
     check(`[${vp}] v2 글: 선택지 비교·반론·첫 질문 섹션`, (await page.locator('h2:text("선택지 비교")').count()) === 1 && (await page.locator('h2:text("반론과 아직 모르는 것")').count()) === 1 && (await page.locator('td:text("D. 아무것도 하지 않기")').count()) === 1);
     check(`[${vp}] v2 글: 공개 허락 없는 경험 문단 미노출`, (await page.locator('h2:text("현장에서 본 것")').count()) === 0);
+    await page.goto(base + '/intelligence/minimum-wage-2027?utm_source=naver_blog&utm_medium=referral&utm_campaign=intel_minimum-wage-2027');
     const cta = await page.getAttribute('.rail .btn-gold', 'href');
-    await page.goto(base + '/booking');
-    await page.evaluate(() => sessionStorage.clear());
+    await page.evaluate(() => sessionStorage.removeItem('hmcp_booking'));
     await page.goto(base + cta);
     await page.evaluate(() => { window.__opened = null; window.HMCP_OPEN = (u) => { window.__opened = u; }; });
     await page.click('[data-a="next"]');
@@ -148,7 +148,7 @@ try {
     await page.check('#c2');
     await page.click('[data-a="next"]');
     const rf = decodeURIComponent(String(await page.evaluate(() => window.__opened)));
-    check(`[${vp}] 글 CTA → 기업자문 트랙 + 참고한 글 기록`, rf.includes('[기업자문]') && rf.includes('참고한 글: minimum-wage-2027') && rf.includes('인건비'), rf.slice(0, 120));
+    check(`[${vp}] 글 CTA → 기업자문 트랙 + 참고한 글 기록`, rf.includes('[기업자문]') && rf.includes('참고한 글: minimum-wage-2027') && rf.includes('인건비') && rf.includes('유입: naver_blog / referral / intel_minimum-wage-2027'), rf.slice(0, 120));
     await page.goto(base + '/booking');
     await page.evaluate(() => sessionStorage.clear());
 

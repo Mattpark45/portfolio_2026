@@ -442,6 +442,12 @@
           S.topics.length ? '이야기할 것: ' + S.topics.join(', ') : '',
           S.note ? '메모: ' + S.note : '',
           S.ref ? '참고한 글: ' + S.ref : '',
+          (function () {
+            try {
+              var u = JSON.parse(sessionStorage.getItem('hmcp_utm') || 'null')
+              return u ? '유입: ' + [u.utm_source, u.utm_medium, u.utm_campaign, u.utm_content].filter(Boolean).join(' / ') + ' (첫 페이지 ' + u.landing + ')' : ''
+            } catch (e) { return '' }
+          })(),
           '',
           '이름: ' + S.name,
           '연락처: ' + S.tel,
