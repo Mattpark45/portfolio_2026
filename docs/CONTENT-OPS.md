@@ -88,3 +88,13 @@ P04 지침(Decision Event · Experience-led · 3모드 분리 · 사업별 Routi
 
 ### 유입 측정
 글의 상담 버튼은 `/booking?type=<track>&topic=..&ref=<slug>` 로 연결되고, 요청 메일에 "참고한 글"이 찍힙니다. 분석 도구 없이도 어느 글이 적격문의를 만들었는지 셀 수 있습니다.
+
+## 검색엔진 등록 (사용자 작업 → 코드 반영)
+1. Google Search Console: URL 접두어 속성으로 `https://human-mcp.pages.dev/` 추가 → 'HTML 태그' 방식의 `content` 값 복사
+2. 네이버 서치어드바이저: 사이트 등록 → 'HTML 태그' 방식의 `content` 값 복사
+3. 두 값을 `scripts/build.py` 의 `VERIFY` 에 넣고 `npm test` → 배포 → 각 도구에서 소유 확인
+4. 사이트맵 `/sitemap.xml`, RSS `/rss.xml` 제출 (네이버는 둘 다, 구글은 사이트맵)
+커스텀 도메인으로 옮기면 `BASE`·robots·llms 의 도메인을 바꾸고, 기존 pages.dev 주소는 301로 넘깁니다(속성도 새로 등록).
+
+## 연락처
+메일 dhp.cfo@gmail.com · 휴대폰 010-3352-1104 (바닥글·예약·About·구조화 데이터). 글 본문에는 연락처를 넣지 않습니다(관문 G4).

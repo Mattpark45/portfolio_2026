@@ -22,9 +22,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
 BASE = 'https://human-mcp.pages.dev'
 OG = BASE + '/static/assets/humanmcp-og-1200x630.webp'
+# 검색엔진 소유 확인 코드 (Search Console·네이버 서치어드바이저 'HTML 태그' 방식의 content 값). 비어 있으면 넣지 않음
+VERIFY = {'google-site-verification': '', 'naver-site-verification': ''}
 AUTHOR = {
     '@type': 'Person', 'name': '박동혁', 'jobTitle': 'Entrepreneurial Advisor',
-    'url': BASE + '/about', 'sameAs': ['https://mattpark45.github.io/portfolio_2026/'],
+    'url': BASE + '/about', 'sameAs': ['https://mattpark45.github.io/portfolio_2026/', 'https://www.linkedin.com/in/donghyuk-park-36a607145', 'https://www.youtube.com/channel/UCw3UfqT78fkSu5S7pS99ScA', 'https://brunch.co.kr/@dlight-park', 'https://blog.naver.com/thegroom45', 'https://www.instagram.com/dhp.cfo', 'https://icm.re.kr/id/icm618'],
 }
 
 spec = importlib.util.spec_from_file_location('insights', ROOT / 'content' / 'insights.py')
@@ -118,9 +120,11 @@ def seo_head(page_html, url):
     s = re.sub(r'\s*<link rel="canonical"[^>]*>', '', page_html)
     s = re.sub(r'\s*<meta property="og:url"[^>]*>', '', s)
     s = re.sub(r'\s*<link rel="alternate" type="application/rss\+xml"[^>]*>', '', s)
+    s = re.sub(r'\s*<meta name="(?:google|naver)-site-verification"[^>]*>', '', s)
     s = re.sub(r'(<meta (?:property|name)="(?:og|twitter):image" content=")/', r'\1' + BASE + '/', s)
     add = (f'\n<link rel="canonical" href="{canon}">\n<meta property="og:url" content="{canon}">'
            f'\n<link rel="alternate" type="application/rss+xml" title="Human MCP Intelligence" href="{BASE}/rss.xml">')
+    add += ''.join(f'\n<meta name="{k}" content="{v}">' for k, v in VERIFY.items() if v)
     return s.replace('<meta name="viewport"', add.strip() + '\n<meta name="viewport"', 1)
 
 
