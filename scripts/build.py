@@ -6,7 +6,7 @@
 4) sitemap.xml · rss.xml · llms.txt 생성
 5) 채널 파생 초안(비공개): exports/channels/<slug>.md  — 사이트에 올라가지 않음
 
-공개 조건: status 가 'published'(기본값)인 글만 생성. 'draft'·'review' 는 공개 폴더에서 제거.
+공개 조건: status 가 'published'(기본값)인 글만 생성. 'draft'·'review'·'scheduled'(자동 게시 대기)·'hold' 는 공개 폴더에서 제거.
 """
 import datetime
 import glob

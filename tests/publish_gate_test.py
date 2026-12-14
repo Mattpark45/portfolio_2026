@@ -1,0 +1,67 @@
+"""자동 게시 관문 시험: 통과 예시 1건 + 관문별 차단 반례. 사용: python3 tests/publish_gate_test.py"""
+import copy
+import datetime
+import importlib.util
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location('gate', ROOT / 'scripts' / 'publish_gate.py')
+G = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(G)
+
+NOW = datetime.datetime(2026, 12, 20, 9, 0, tzinfo=G.KST)
+BODY = '<p>' + ('중소기업 대표가 연초 공고 전에 확인할 요건과 일정, 자부담과 사후 의무를 정리합니다. ' * 40) + '</p>'
+OK = {
+    'slug': 'sample-ok', 'status': 'scheduled', 'category': 'policy',
+    'title': '스마트공장 지원사업 2027 공고 전 점검할 다섯 가지',
+    'dek': '2027년 스마트공장 지원사업 공고를 앞두고 자부담, 사후 의무, 중복 제한을 미리 확인하는 방법을 정리했습니다.',
+    'scheduled_at': '2026-12-18 09:00', 'publish_at': '2026-12-19 09:00', 'basis': '2026-12-15',
+    'ad_review': '해당 없음 판단 — 정부 지원제도 설명',
+    'summary': ['하나', '둘', '셋'], 'sections': [{'h': 'x', 'html': BODY}],
+    'sources': [{'url': 'https://www.mss.go.kr/a'}, {'url': 'https://www.etoday.co.kr/b'}, {'url': 'https://www.bizinfo.go.kr'}],
+}
+EXISTING = [{'slug': 'policy-fund-2027', 'status': 'published', 'title': '2027년 중기부 예산 18.3조 확정, 정책자금 신청 전에 비교할 자금 선택지'}]
+
+
+def run(a, arts=None, holds=()):
+    arts = (arts or EXISTING) + [a]
+    return G.check(a, arts, NOW, set(holds), False)
+
+
+def mod(**kw):
+    a = copy.deepcopy(OK)
+    a.update(kw)
+    return a
+
+
+cases = [
+    ('통과 예시', OK, [], None),
+    ('G1 예약 전', mod(publish_at='2026-12-21 09:00'), [], 'G1'),
+    ('G1 유예 부족', mod(scheduled_at='2026-12-19 00:00'), [], 'G1'),
+    ('G2 이슈 보류', OK, ['sample-ok'], 'G2'),
+    ('G3 개인재무', mod(category='personal'), [], 'G3'),
+    ('G4 보험 권유', mod(dek=OK['dek'] + ' 종신보험 가입하세요.'), [], 'G4'),
+    ('G4 연락처', mod(summary=['하나', '둘', '010-1234-5678 로 연락']), [], 'G4'),
+    ('G5 미판단', mod(ad_review='미판단'), [], 'G5'),
+    ('G6 공식출처 없음', mod(sources=[{'url': 'https://a.com'}, {'url': 'https://b.com'}, {'url': 'https://c.com'}]), [], 'G6'),
+    ('G7 오래된 기준일', mod(basis='2026-11-01'), [], 'G7'),
+    ('G8 얇은 본문', mod(sections=[{'h': 'x', 'html': '<p>짧음</p>'}]), [], 'G8'),
+    ('G9 제목 중복', mod(title='2027년 중기부 예산 18.3조 확정, 정책자금 신청 전 비교할 선택지'), [], 'G9'),
+]
+fail = 0
+for name, a, holds, expect in cases:
+    why = run(a, holds=holds)
+    ok = (not why) if expect is None else any(w.startswith(expect) for w in why)
+    print(('PASS' if ok else 'FAIL'), name, why)
+    fail += not ok
+
+# G10 속도: 오늘 이미 1편 자동 게시 → 차단 / 7일 내 3편 → 차단
+today = NOW.date().isoformat()
+why = run(OK, EXISTING + [{'slug': 'x', 'title': '무관한 제목 하나', 'auto_published': today}])
+fail += not any(w.startswith('G10') for w in why); print('G10 일 한도', why)
+week = [{'slug': f'w{i}', 'title': f'무관 {i} 번째 다른 글', 'auto_published': (NOW.date() - datetime.timedelta(days=i + 1)).isoformat()} for i in range(3)]
+why = run(OK, EXISTING + week)
+fail += not any(w.startswith('G10') for w in why); print('G10 주 한도', why)
+
+sys.exit(1 if fail else 0)
