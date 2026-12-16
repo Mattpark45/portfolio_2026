@@ -1,0 +1,46 @@
+name: deploy
+# 수동 배포: 사용자 승인 후 실행(Actions 화면의 Run workflow 또는 승인받은 세션의 workflow_dispatch 호출).
+# 저장소 human-mcp-web 브랜치를 시험한 뒤 Cloudflare Pages(human-mcp)에 올리고, 공개 글의 운영 URL을 확인합니다.
+on:
+  workflow_dispatch:
+concurrency: auto-publish
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      BASE: https://human-mcp.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: human-mcp-web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 토큰 확인
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then echo "::error::CLOUDFLARE_API_TOKEN Secret 이 없어 배포할 수 없습니다"; exit 1; fi
+      - name: 빌드·시험
+        run: |
+          npm install --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+          npm test
+      - name: 배포
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+      - name: 운영 URL 확인
+        run: |
+          sleep 60
+          fail=0
+          for f in site/intelligence/*.html; do
+            s=$(basename "$f" .html)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/intelligence/$s")
+            echo "$s → $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/"); echo "/ → $code"
+          exit $fail
