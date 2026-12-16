@@ -13,7 +13,8 @@
   G8 깊이     요약 3줄 이상, 본문(태그 제외) 1,200자 이상, dek 40~160자
   G9 중복     기존 공개 글과 제목 유사도 0.6 미만
   G10 속도    자동 게시는 하루 1편, 최근 7일 3편까지 (대량 생산 콘텐츠 정책 대응)
-  G11 링크    (--check-links) 출처 URL 응답 확인
+  G11 링크    (--check-links) 출처 URL 응답 확인. 공공·공식 원문(PRIMARY)이 응답하지 않으면 차단 대신 경고
+              (2026-12-16 사용자 지시: GitHub 해외 러너에서 go.kr·korea.kr 접속이 막히는 문제). 그 밖의 출처는 그대로 차단
 
 빌드·정적 검사·E2E 는 이 스크립트 뒤에 npm test 로 다시 확인합니다(실패 시 워크플로가 되돌림).
 """
@@ -66,8 +67,9 @@ def link_ok(url):
         return False
 
 
-def check(a, arts, now, holds, check_links):
+def check(a, arts, now, holds, check_links, warns=None):
     why = []
+    warns = [] if warns is None else warns
     at = a.get('publish_at')
     try:
         due = datetime.datetime.strptime(at, '%Y-%m-%d %H:%M').replace(tzinfo=KST)
@@ -122,8 +124,12 @@ def check(a, arts, now, holds, check_links):
         why.append('G10 최근 7일 자동 게시 한도 도달')
     if check_links and not why:
         bad = [u for u in srcs if not link_ok(u)]
-        if bad:
-            why.append(f'G11 응답 없는 출처 {bad}')
+        official = [u for u in bad if PRIMARY.match(u)]
+        other = [u for u in bad if not PRIMARY.match(u)]
+        if other:
+            why.append(f'G11 응답 없는 출처 {other}')
+        if official:
+            warns.append(f'G11 경고: 공공·공식 출처 응답 없음(해외 러너 접속 제한 추정, 차단 안 함) {official}')
     return why
 
 
@@ -148,8 +154,9 @@ def main():
     for a in arts:
         if a.get('status') != 'scheduled':
             continue
-        why = check(a, arts, now, holds, links)
-        report.append({'slug': a['slug'], 'publish_at': a.get('publish_at'), 'pass': not why, 'reasons': why})
+        warns = []
+        why = check(a, arts, now, holds, links, warns)
+        report.append({'slug': a['slug'], 'publish_at': a.get('publish_at'), 'pass': not why, 'reasons': why, 'warnings': warns})
         if not why and not dry:
             promote(a['slug'], now.date().isoformat())
             a['auto_published'] = now.date().isoformat()  # 같은 실행 안에서 속도 한도 반영
@@ -163,9 +170,9 @@ def main():
     summ = os.environ.get('GITHUB_STEP_SUMMARY')
     if summ:
         with open(summ, 'a') as f:
-            f.write('## 자동 게시 관문\n| 글 | 예약 | 결과 | 사유 |\n|---|---|---|---|\n')
+            f.write('## 자동 게시 관문\n| 글 | 예약 | 결과 | 사유 | 경고 |\n|---|---|---|---|---|\n')
             for r in report:
-                f.write(f"| {r['slug']} | {r['publish_at']} | {'게시' if r['pass'] else '대기'} | {'; '.join(r['reasons'])} |\n")
+                f.write(f"| {r['slug']} | {r['publish_at']} | {'게시' if r['pass'] else '대기'} | {'; '.join(r['reasons'])} | {'; '.join(r['warnings'])} |\n")
 
 
 if __name__ == '__main__':

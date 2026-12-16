@@ -55,7 +55,7 @@
 | G8 깊이 | 요약 3줄, 본문 1,200자 이상, dek 40~160자 |
 | G9 중복 | 기존 글과 제목 유사도 0.6 미만 |
 | G10 속도 | 자동 게시 하루 1편·7일 3편 (Google 대량 생산 콘텐츠 정책 대응) |
-| G11 링크 | 출처 URL 응답 |
+| G11 링크 | 출처 URL 응답. 공공·공식 원문(go.kr·korea.kr 등)이 응답하지 않으면 차단하지 않고 경고로 기록 (2026-12-16 사용자 지시 — GitHub 해외 러너의 정부 사이트 접속 제한). 그 밖의 출처 무응답은 차단 |
 
 관문 기준을 낮추는 변경은 사용자 지시로만 합니다. 시험: `python3 tests/publish_gate_test.py`, 대기열 확인: `npm run gate`.
 배포 비밀값: GitHub 저장소 Secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (없으면 커밋까지만 하고 배포는 건너뜀).

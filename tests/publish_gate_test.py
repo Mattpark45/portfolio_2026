@@ -64,4 +64,15 @@ week = [{'slug': f'w{i}', 'title': f'무관 {i} 번째 다른 글', 'auto_publis
 why = run(OK, EXISTING + week)
 fail += not any(w.startswith('G10') for w in why); print('G10 주 한도', why)
 
+# G11 링크: 공공·공식 출처 무응답 → 경고만(통과) / 언론 등 일반 출처 무응답 → 차단
+G.link_ok = lambda u: not G.PRIMARY.match(u)
+warns = []
+why = G.check(OK, EXISTING + [OK], NOW, set(), True, warns)
+ok = not why and any(w.startswith('G11 경고') for w in warns)
+fail += not ok; print(('PASS' if ok else 'FAIL'), 'G11 공식 출처 무응답은 경고', why, warns)
+G.link_ok = lambda u: G.PRIMARY.match(u) is not None
+why = G.check(OK, EXISTING + [OK], NOW, set(), True, [])
+ok = any(w.startswith('G11 응답 없는 출처') for w in why)
+fail += not ok; print(('PASS' if ok else 'FAIL'), 'G11 일반 출처 무응답은 차단', why)
+
 sys.exit(1 if fail else 0)
