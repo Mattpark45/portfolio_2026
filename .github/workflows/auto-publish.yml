@@ -1,9 +1,11 @@
 name: auto-publish
-# 3시간마다: 예약 글 알림 이슈 생성 → 'hold' 라벨 확인 → 자동 게시 관문(G1~G11) → npm test → 커밋 → 배포 → 운영 URL 확인
+# 하루 3회(KST 09:17·10:17·18:17): 예약 글 알림 이슈 생성 → 'hold' 라벨 확인 → 자동 게시 관문(G1~G11) → npm test → 커밋 → 배포 → 운영 URL 확인
 # 관문 규칙: scripts/publish_gate.py · 운영 문서: docs/CONTENT-OPS.md "자동 게시"
 on:
   schedule:
-    - cron: '23 */3 * * *'   # UTC 기준 3시간마다 23분 (KST 0:23, 3:23, 6:23 …)
+    # KST 09:17·10:17 = 평일 08~10시 예약 글 게시(10:17은 GitHub 예약 실행 누락 대비 재시도), 18:17 = 새 예약 글 알림 이슈 생성
+    # 게시량 상한은 관문 G10(하루 1편·7일 3편)이 정하며, 실행 횟수와 무관합니다.
+    - cron: '17 0,1,9 * * *'
   workflow_dispatch:
 concurrency: auto-publish
 permissions:
