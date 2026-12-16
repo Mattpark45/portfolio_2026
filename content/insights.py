@@ -627,7 +627,7 @@ ARTICLES = [
      'sources': [{'label': 'Human MCP 상담 운영 원칙 (About · 업무 범위 안내 페이지 참조)'}]},
     {'slug': 'regional-growth-engine-2027',
      'format': 'v2',
-     'status': 'scheduled',
+     'status': 'published', 'auto_published': '2026-12-17',
      'scheduled_at': '2026-12-14 19:20',
      'publish_at': '2026-12-16 09:00',
      'priority': 3,
