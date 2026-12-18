@@ -896,7 +896,7 @@ ARTICLES = [
                  {'label': '[6] 기업마당 (중소벤처기업부 지원사업 공고)', 'url': 'https://www.bizinfo.go.kr'}]},
     {'slug': 'new-growth-innovation-2027',
      'format': 'v2',
-     'status': 'scheduled',
+     'status': 'published', 'auto_published': '2026-12-19',
      'scheduled_at': '2026-12-15 13:03',
      'publish_at': '2026-12-18 09:00',
      'priority': 3,
