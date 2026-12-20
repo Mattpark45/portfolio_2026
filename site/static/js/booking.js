@@ -90,6 +90,56 @@
 
   if (qs.get('type') && S.step === 0 && S.type) S.step = 1
 
+  // 글·페이지에서 넘어온 맥락을 주 경로(Google 캘린더)에도 남긴다.
+  // 캘린더 iframe 에는 값을 넘길 수 없으므로, 예약 메모 칸에 붙여 넣을 한 줄을 보여 주고 복사하게 한다.
+  // 서버 전송·저장 없음. 주소의 값은 textContent 로만 넣는다.
+  ;(function calContext() {
+    var cal = document.querySelector('.bk-cal')
+    var type = qs.get('type')
+    var ref = /^[a-z0-9-]{1,80}$/.test(qs.get('ref') || '') ? qs.get('ref') : null
+    if (!cal || !(TYPES[type] || ref)) return
+    var topic = (qs.get('topic') || '').replace(/[\r\n<>]/g, ' ').trim().slice(0, 80)
+    var track = TRACK[type] ? TRACK[type][0] : '상담'
+    var line = '[' + track + '] ' + (topic || (TYPES[type] ? TYPES[type][0] : '첫 상담')) + (ref ? ' · 참고한 글 ' + ref : '')
+
+    var box = document.createElement('div')
+    box.className = 'cal-ctx'
+    box.id = 'calCtx'
+    var h = document.createElement('b')
+    h.textContent = '보고 오신 내용으로 준비하겠습니다'
+    var p = document.createElement('p')
+    p.textContent = '캘린더에서 시간을 고른 뒤 마지막 메모(질문) 칸에 아래 한 줄을 붙여 넣어 주세요. 같은 주제로 자료를 살펴보고 뵙겠습니다.'
+    var row = document.createElement('div')
+    row.className = 'cal-ctx-row'
+    var inp = document.createElement('input')
+    inp.type = 'text'
+    inp.readOnly = true
+    inp.value = line
+    inp.id = 'calCtxLine'
+    inp.setAttribute('aria-label', '예약 메모에 붙여 넣을 내용')
+    var btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'btn btn-secondary'
+    btn.id = 'calCtxCopy'
+    btn.textContent = '한 줄 복사'
+    btn.addEventListener('click', function () {
+      function done() { btn.textContent = '복사했습니다' }
+      inp.focus()
+      inp.select()
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(line).then(done, function () { document.execCommand('copy') && done() })
+        } else if (document.execCommand('copy')) done()
+      } catch (e) {}
+    })
+    row.appendChild(inp)
+    row.appendChild(btn)
+    box.appendChild(h)
+    box.appendChild(p)
+    box.appendChild(row)
+    cal.insertBefore(box, cal.firstChild)
+  })()
+
   // 3분 점검 결과 연동
   var dx = null
   try {
