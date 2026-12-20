@@ -778,7 +778,7 @@ ARTICLES = [
                  {'label': '[5] 기업마당 (중소벤처기업부 지원사업 공고)', 'url': 'https://www.bizinfo.go.kr'}]},
     {'slug': 'export-voucher-2027',
      'format': 'v2',
-     'status': 'scheduled',
+     'status': 'published', 'auto_published': '2026-12-20',
      'scheduled_at': '2026-12-15 00:59',
      'publish_at': '2026-12-19 09:00',
      'priority': 3,
