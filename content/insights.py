@@ -1203,7 +1203,7 @@ ARTICLES = [
                   'url': 'https://www.newspim.com/news/view/20261221001047'}]},
     {'slug': 'factory-automation-robot-2027',
      'format': 'v2',
-     'status': 'scheduled',
+     'status': 'published', 'auto_published': '2026-12-24',
      'scheduled_at': '2026-12-17 04:20',
      'publish_at': '2026-12-24 09:00',
      'priority': 3,
