@@ -17,6 +17,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BASE: https://human-mcp.pages.dev
+      # 단계(step) 안에서 정의한 env 는 그 단계의 if 에서 읽히지 않으므로, 토큰 유무는 작업(job) 수준에서 판정한다.
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,12 +69,15 @@ jobs:
           git push origin human-mcp-web
 
       - name: 배포 (Cloudflare 토큰이 있을 때만)
-        if: steps.gate.outputs.published != '' && env.CF_TOKEN != ''
+        if: steps.gate.outputs.published != '' && env.HAS_CF_TOKEN == 'true'
         env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@3 pages deploy site --project-name human-mcp --branch main
+
+      - name: 배포 토큰 없음 경고
+        if: steps.gate.outputs.published != '' && env.HAS_CF_TOKEN != 'true'
+        run: echo "::error::CLOUDFLARE_API_TOKEN Secret 이 없어 저장소에만 게시되고 운영 사이트에는 배포되지 않았습니다 (Settings → Secrets → Actions)"
 
       - name: 운영 URL 확인·이슈 닫기
         if: steps.gate.outputs.published != ''
