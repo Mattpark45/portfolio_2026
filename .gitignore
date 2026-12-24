@@ -7,3 +7,4 @@ test-results/
 .wrangler/
 exports/
 __pycache__/
+site/deployed-commit.txt

@@ -60,6 +60,11 @@
 관문 기준을 낮추는 변경은 사용자 지시로만 합니다. 시험: `python3 tests/publish_gate_test.py`, 대기열 확인: `npm run gate`.
 배포 비밀값: GitHub 저장소 Secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (없으면 커밋까지만 하고 배포는 건너뜀).
 
+## 공개 글 수정분 자동 배포 (2026-12-25 사용자 승인, `.github/workflows/deploy-updates.yml`)
+매일 KST 08:37, 운영 커밋(`/deployed-commit.txt`)과 이 브랜치를 비교해 **이미 공개된 글의 수정분**이 있으면 `npm test` 뒤 배포합니다. 바뀐 것이 없으면 배포하지 않습니다.
+관문(`scripts/update_gate.py`): U1 글 외 파일 변경 · U2 관문을 거치지 않은 새 공개 글, 공개 글 비공개 전환 · U3 금지 표현 · U4 광고심의 미판단 · U5 출처 감소(3개 미만) · U6 hold 표시. 하나라도 걸리면 배포하지 않고 이슈 `[수정분 배포 보류] 확인 필요` 를 엽니다. 확인 후 `deploy` 워크플로를 직접 실행합니다.
+관문은 사실·수치가 맞는지까지 판단하지 않습니다. 시험: `python3 tests/update_gate_test.py`. 끄기: Actions 화면에서 deploy-updates 를 Disable.
+
 ## 하지 않는 것
 비공식 API·외부 채널 자동 게시·DM 자동화, 확인되지 않은 성과·조회수 표시("많이 읽은 글" 등), 승인 전 금융 표현.
 

@@ -1,0 +1,66 @@
+name: deploy-updates
+# 매일 KST 08:37: 이미 공개된 글의 수정분이 운영 사이트에 없으면 시험 후 배포합니다 (2026-12-25 사용자 승인).
+# 바뀐 것이 없으면 아무것도 하지 않고, 관문(scripts/update_gate.py U1~U6)에 걸리면 배포하지 않고 이슈를 남깁니다.
+# 예약 실행은 기본 브랜치(main)의 이 파일로 돕니다. 두 브랜치의 내용을 같게 유지하세요.
+on:
+  schedule:
+    - cron: '37 23 * * *'
+  workflow_dispatch:
+concurrency: auto-publish
+permissions:
+  contents: read
+  issues: write
+jobs:
+  updates:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      BASE: https://human-mcp.pages.dev
+      ISSUE: '[수정분 배포 보류] 확인 필요'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: human-mcp-web
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 수정분 관문
+        id: gate
+        run: |
+          set -o pipefail
+          LIVE=$(curl -fsS --retry 3 "$BASE/deployed-commit.txt?t=$(date +%s)" | tr -d '[:space:]' || true)
+          python3 scripts/update_gate.py --base "${LIVE:-unknown}" | tee /tmp/gate.json
+      - name: 보류 이슈
+        if: steps.gate.outputs.decision == 'hold'
+        run: |
+          { echo '공개 글 수정분을 자동 배포하지 않았습니다. 내용을 확인한 뒤 deploy 워크플로를 직접 실행하세요.'; echo '```json'; cat /tmp/gate.json; echo '```'; } > /tmp/body.md
+          n=$(gh issue list --state open --limit 200 --json number,title | jq -r --arg t "$ISSUE" '[.[]|select(.title==$t)][0].number // empty')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file /tmp/body.md; else gh issue create --title "$ISSUE" --body-file /tmp/body.md; fi
+          echo "::warning::수정분 배포 보류"
+      - name: 빌드·시험
+        if: steps.gate.outputs.decision == 'deploy'
+        run: |
+          npm install --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+          npm test
+      - name: 배포
+        if: steps.gate.outputs.decision == 'deploy'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          git rev-parse HEAD > site/deployed-commit.txt
+          npm run deploy
+      - name: 운영 URL 확인
+        if: steps.gate.outputs.decision == 'deploy'
+        run: |
+          sleep 60
+          fail=0
+          for f in site/intelligence/*.html; do
+            s=$(basename "$f" .html)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/intelligence/$s")
+            echo "$s → $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          exit $fail

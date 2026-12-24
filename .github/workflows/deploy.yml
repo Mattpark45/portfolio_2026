@@ -31,7 +31,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy
+        run: |
+          git rev-parse HEAD > site/deployed-commit.txt
+          npm run deploy
       - name: 운영 URL 확인
         run: |
           sleep 60
