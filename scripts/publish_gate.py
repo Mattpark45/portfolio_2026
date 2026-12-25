@@ -7,21 +7,23 @@
   G2 보류     hold 표시·HOLD_SLUGS 환경변수(GitHub 이슈 'hold' 라벨)에 없다
   G3 분야     자동 게시 허용 카테고리다 (개인·가족 재무, 자본·거래는 항상 사람 승인)
   G4 표현     금융상품 권유·수익/절세 약속·연락처 유도 표현이 없다
-  G5 광고심의  ad_review 가 '해당 없음'으로 시작하고 '미판단'이 아니다
+  G5 광고심의  ad_review 가 '해당 없음'으로 시작하고 '미판단'이 아니며, 새 글 틀의 기본 문구 그대로가 아니다
   G6 출처     URL 있는 출처 3개 이상, 그중 공공·공식 원문 1개 이상
   G7 최신성   자료 기준일(basis)이 게시일 기준 14일 이내
   G8 깊이     요약 3줄 이상, 본문(태그 제외) 1,200자 이상, dek 40~160자
-  G9 중복     기존 공개 글과 제목 유사도 0.6 미만
+  G9 중복     공개·예약 글과 제목 유사도 0.6 미만, 콘텐츠 ID(ed) 중복 없음
   G10 속도    자동 게시는 하루 1편, 최근 7일 3편까지 (대량 생산 콘텐츠 정책 대응)
   G11 링크    (--check-links) 출처 URL 응답 확인. 공공·공식 원문(PRIMARY)이 응답하지 않으면 차단 대신 경고
               (2026-12-16 사용자 지시: GitHub 해외 러너에서 go.kr·korea.kr 접속이 막히는 문제). 그 밖의 출처는 그대로 차단
   G12 품질검수 내부 메타데이터가 채워졌고 85점 이상, 필수 조건 HOLD 없음 (scripts/content_qa.py)
               2026-12-26 이후 예약한 글부터 차단, 그 전에 예약한 글은 경고만
+  G13 승인     예약 이슈에 'approved' 라벨이 있고, 승인한 원고 버전이 지금 원고와 같다 (고치면 승인 무효)
 
 빌드·정적 검사·E2E 는 이 스크립트 뒤에 npm test 로 다시 확인합니다(실패 시 워크플로가 되돌림).
 """
 import datetime
 import difflib
+import hashlib
 import importlib.util
 import json
 import os
@@ -43,6 +45,8 @@ BANNED = [
     r'(선정|승인)\s*(을|이)?\s*보장(합니다|해)', r'100\s*%\s*(승인|선정|보장)', r'무조건',
     r'카카오톡|오픈채팅|카톡', r'01[016789][-\s]?\d{3,4}[-\s]?\d{4}',
 ]
+AD_TEMPLATE = '금융상품 언급 시 게시 보류'  # 예전 새 글 틀의 기본 문구. 판단한 기록이 아님
+STATE_KEYS = {'status', 'auto_published', 'scheduled_at', 'publish_at', 'hold', 'priority'}  # 원고 버전에서 빼는 운영 칸
 DAILY_MAX, WEEKLY_MAX, MIN_TEXT, BASIS_DAYS = 1, 3, 1200, 14
 
 
@@ -59,6 +63,12 @@ def text_of(a):
     for o in a.get('options', []):
         raw += ' '.join(str(v) for v in o.values())
     return re.sub(r'\s+', '', re.sub(r'<[^>]+>', ' ', raw))
+
+
+def version(a):
+    """승인 대상 원고의 버전. 내용이 한 글자라도 바뀌면 달라진다."""
+    body = {k: v for k, v in a.items() if k not in STATE_KEYS}
+    return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def link_ok(url):
@@ -80,11 +90,15 @@ def quality(a, meta=None):
     return (why, []) if qa.applies(a) else ([], [f'{w} (적용일 전 예약이라 경고만)' for w in why])
 
 
-def check(a, arts, now, holds, check_links, warns=None, meta=None):
+def check(a, arts, now, holds, check_links, warns=None, meta=None, approved=None):
+    """approved: 승인된 {'<slug>@<버전>'}. None 은 G13 을 보지 않음(시험용). main 은 항상 집합을 넘긴다."""
     why = []
     warns = [] if warns is None else warns
     q_why, q_warns = quality(a, meta)
     warns += q_warns
+    if approved is not None and f"{a['slug']}@{version(a)}" not in approved:
+        old = any(x.startswith(a['slug'] + '@') for x in approved)
+        q_why = q_why + ['G13 승인 뒤 원고가 바뀜 — 다시 승인 필요' if old else 'G13 사용자 승인 없음']
     at = a.get('publish_at')
     try:
         due = datetime.datetime.strptime(at, '%Y-%m-%d %H:%M').replace(tzinfo=KST)
@@ -106,7 +120,7 @@ def check(a, arts, now, holds, check_links, warns=None, meta=None):
     if hits:
         why.append(f'G4 금지 표현 {hits}')
     ad = a.get('ad_review', '')
-    if not ad.startswith('해당 없음') or '미판단' in ad:
+    if not ad.startswith('해당 없음') or '미판단' in ad or AD_TEMPLATE in ad:
         why.append('G5 광고심의 판단이 "해당 없음"이 아님')
     srcs = [s.get('url') for s in a.get('sources', []) if s.get('url')]
     if len(srcs) < 3:
@@ -126,7 +140,11 @@ def check(a, arts, now, holds, check_links, warns=None, meta=None):
     if not 40 <= len(a.get('dek', '')) <= 160:
         why.append('G8 dek 길이 40~160자 아님')
     for b in arts:
-        if b is a or b.get('status', 'published') != 'published':
+        if b is a:
+            continue
+        if a.get('ed') and a['ed'] == b.get('ed'):
+            why.append(f"G9 콘텐츠 ID {a['ed']} 를 '{b['slug']}' 도 씀")
+        if b.get('status', 'published') not in ('published', 'scheduled'):
             continue
         r = difflib.SequenceMatcher(None, a['title'], b['title']).ratio()
         if r >= 0.6:
@@ -164,6 +182,7 @@ def main():
     dry = '--dry-run' in sys.argv
     links = '--check-links' in sys.argv
     holds = {x.strip() for x in os.environ.get('HOLD_SLUGS', '').split(',') if x.strip()}
+    approved = {x.strip() for x in os.environ.get('APPROVED', '').split(',') if x.strip()}
     now = datetime.datetime.now(KST)
     arts = load()
     report, done = [], []
@@ -171,8 +190,8 @@ def main():
         if a.get('status') != 'scheduled':
             continue
         warns = []
-        why = check(a, arts, now, holds, links, warns)
-        report.append({'slug': a['slug'], 'publish_at': a.get('publish_at'), 'pass': not why, 'reasons': why, 'warnings': warns})
+        why = check(a, arts, now, holds, links, warns, approved=approved)
+        report.append({'slug': a['slug'], 'version': version(a), 'publish_at': a.get('publish_at'), 'pass': not why, 'reasons': why, 'warnings': warns})
         if not why and not dry:
             promote(a['slug'], now.date().isoformat())
             a['auto_published'] = now.date().isoformat()  # 같은 실행 안에서 속도 한도 반영
