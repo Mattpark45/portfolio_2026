@@ -38,6 +38,8 @@ jobs:
         run: |
           sleep 60
           fail=0
+          want=$(git rev-parse HEAD); live=$(curl -fsS --retry 3 "$BASE/deployed-commit.txt?t=$(date +%s)" | tr -d '[:space:]' || true)
+          echo "운영 커밋 ${live:-읽지 못함} / 기대 $want"; [ "$live" = "$want" ] || { echo "::error::운영본이 방금 배포한 버전이 아닙니다"; fail=1; }
           for f in site/intelligence/*.html; do
             s=$(basename "$f" .html)
             code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/intelligence/$s")
