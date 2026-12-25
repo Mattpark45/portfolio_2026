@@ -64,6 +64,24 @@ week = [{'slug': f'w{i}', 'title': f'무관 {i} 번째 다른 글', 'auto_publis
 why = run(OK, EXISTING + week)
 fail += not any(w.startswith('G10') for w in why); print('G10 주 한도', why)
 
+# G12 품질검수: 적용일 이후 예약 글은 메타데이터·85점 필요, 그 전 예약 글은 경고만
+def g12(a, meta, warns=None):
+    return G.check(a, EXISTING + [a], NOW, set(), False, warns, meta)
+
+
+late = datetime.datetime(2026, 12, 30, 9, 0, tzinfo=G.KST)
+NEW = mod(scheduled_at='2026-12-27 09:00', publish_at='2026-12-28 10:00', basis='2026-12-26')
+why = G.check(NEW, EXISTING + [NEW], late, set(), False, [], {})
+ok = why and all(w.startswith('G12') for w in why)
+fail += not ok; print(('PASS' if ok else 'FAIL'), 'G12 메타데이터 없음은 차단', why)
+early = G.check(NEW, EXISTING + [NEW], NOW, set(), False, [], {})
+ok = early[0].startswith('G1 예약') and any(w.startswith('G12') for w in early)
+fail += not ok; print(('PASS' if ok else 'FAIL'), 'G12 유예 중에도 사유 표시', early)
+warns = []
+why = g12(OK, {}, warns)
+ok = not why and any(w.startswith('G12') for w in warns)
+fail += not ok; print(('PASS' if ok else 'FAIL'), 'G12 적용일 전 예약은 경고만', why, warns)
+
 # G11 링크: 공공·공식 출처 무응답 → 경고만(통과) / 언론 등 일반 출처 무응답 → 차단
 G.link_ok = lambda u: not G.PRIMARY.match(u)
 warns = []

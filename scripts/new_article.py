@@ -1,4 +1,4 @@
-"""새 Intelligence 글 초안을 content/insights.py 끝에 추가 (status='draft', 공개 안 됨).
+"""새 Intelligence 글 초안을 content/insights.py 끝에, 내부 메타데이터 뼈대를 content/sales_meta.py 끝에 추가 (status='draft', 공개 안 됨).
 사용: python3 scripts/new_article.py <slug> <category> "<제목>"
 카테고리: personal business policy capital global ax journal
 """
@@ -9,6 +9,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'content' / 'insights.py'
+META = ROOT / 'content' / 'sales_meta.py'
 if len(sys.argv) != 4:
     sys.exit(__doc__)
 slug, cat, title = sys.argv[1:]
@@ -43,4 +44,17 @@ entry = f'''    {{
 '''
 i = s.rstrip().rfind(']')
 SRC.write_text(s[:i] + entry + s[i:], encoding='utf-8')
-print(f'추가됨: {slug} (draft). content/insights.py 에서 내용을 채우세요.')
+m = META.read_text(encoding='utf-8')
+if f"    {slug!r}: {{" not in m:
+    row = f'''    {slug!r}: {{
+        'purpose': '', 'stage': '', 'method': [],
+        'intent': '', 'goal': '', 'gap': '',
+        'impact': '', 'residual': '',
+        'objections': [],  # {{'type': '', 'text': '', 'source': 'hypothesis'}}
+        'next_action': '', 'kpi': '',
+        'qa': {{'by': '', 'date': '', 'scores': {{}}}},
+    }},
+'''
+    i = m.rstrip().rfind('}')
+    META.write_text(m[:i] + row + m[i:], encoding='utf-8')
+print(f'추가됨: {slug} (draft). content/insights.py 와 content/sales_meta.py 를 채운 뒤 npm run qa -- {slug}')
