@@ -102,7 +102,7 @@ def compliance(a, gate):
     if hits:
         why.append(f'금지 표현 {hits}')
     ad = a.get('ad_review', '')
-    if not ad.startswith('해당 없음') or '미판단' in ad:
+    if not ad.startswith('해당 없음') or '미판단' in ad or gate.AD_TEMPLATE in ad:
         why.append('광고심의 판단 필요')
     if a.get('category') not in gate.AUTO_CATEGORIES:
         why.append('사람 승인 필요 분야')

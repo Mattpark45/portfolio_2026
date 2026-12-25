@@ -44,6 +44,7 @@ cases = [
     ('G4 보험 권유', mod(dek=OK['dek'] + ' 종신보험 가입하세요.'), [], 'G4'),
     ('G4 연락처', mod(summary=['하나', '둘', '010-1234-5678 로 연락']), [], 'G4'),
     ('G5 미판단', mod(ad_review='미판단'), [], 'G5'),
+    ('G5 새 글 틀 기본 문구', mod(ad_review='해당 없음 — 일반 정보 (금융상품 언급 시 게시 보류)'), [], 'G5'),
     ('G6 공식출처 없음', mod(sources=[{'url': 'https://a.com'}, {'url': 'https://b.com'}, {'url': 'https://c.com'}]), [], 'G6'),
     ('G7 오래된 기준일', mod(basis='2026-11-01'), [], 'G7'),
     ('G8 얇은 본문', mod(sections=[{'h': 'x', 'html': '<p>짧음</p>'}]), [], 'G8'),
@@ -63,6 +64,28 @@ fail += not any(w.startswith('G10') for w in why); print('G10 일 한도', why)
 week = [{'slug': f'w{i}', 'title': f'무관 {i} 번째 다른 글', 'auto_published': (NOW.date() - datetime.timedelta(days=i + 1)).isoformat()} for i in range(3)]
 why = run(OK, EXISTING + week)
 fail += not any(w.startswith('G10') for w in why); print('G10 주 한도', why)
+
+# G9 콘텐츠 ID·예약 글끼리 중복
+B = mod(slug='other', title='전혀 다른 주제의 예약 글입니다', ed='ED-20261225-01')
+A = mod(ed='ED-20261225-01')
+why = G.check(A, EXISTING + [B, A], NOW, set(), False)
+ok = any(w.startswith('G9 콘텐츠 ID') for w in why); fail += not ok; print(('PASS' if ok else 'FAIL'), 'G9 같은 콘텐츠 ID', why)
+why = G.check(OK, EXISTING + [mod(slug='twin'), OK], NOW, set(), False)
+ok = any(w.startswith("G9 'twin'") for w in why); fail += not ok; print(('PASS' if ok else 'FAIL'), 'G9 예약 글끼리 제목 중복', why)
+
+# G13 승인: 승인한 버전만 게시, 고치면 무효, 일정 변경은 유지
+V = 'sample-ok@' + G.version(OK)
+def g13(a, ap):
+    return G.check(a, EXISTING + [a], NOW, set(), False, approved=ap)
+for name, a, ap, expect in [
+    ('G13 승인된 버전', OK, {V}, None), ('G13 승인 없음', OK, set(), 'G13 사용자'),
+    ('G13 승인 뒤 숫자 수정', mod(summary=['하나', '둘', '넷']), {V}, 'G13 승인 뒤'),
+    ('G13 승인 뒤 심의 문구 수정', mod(ad_review='해당 없음 판단 — 다른 설명'), {V}, 'G13 승인 뒤'),
+    ('G13 예약 시각만 변경은 승인 유지', mod(publish_at='2026-12-19 10:00'), {V}, None),
+    ('G13 다른 글의 승인은 무관', OK, {'zzz@' + G.version(OK)}, 'G13 사용자'),
+]:
+    why = g13(a, ap); ok = (not why) if expect is None else any(w.startswith(expect) for w in why)
+    fail += not ok; print(('PASS' if ok else 'FAIL'), name, why)
 
 # G12 품질검수: 적용일 이후 예약 글은 메타데이터·85점 필요, 그 전 예약 글은 경고만
 def g12(a, meta, warns=None):

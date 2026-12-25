@@ -47,6 +47,10 @@ for a in ALL:
     if not re.fullmatch(r'[a-z0-9-]+', a['slug']):
         sys.exit(f"{a['slug']}: slug 는 영문 소문자·숫자·하이픈만")
 
+_eds = [a['ed'] for a in ALL if a.get('ed')]
+if len(_eds) != len(set(_eds)):
+    sys.exit(f'콘텐츠 ID 중복: {sorted({e for e in _eds if _eds.count(e) > 1})}')
+
 TRACKS = {'corp': '기업자문', 'personal': '개인·법인 재무', 'talent': '인재 채용', 'any': '분야 미정'}
 for a in PUB:
     if a.get('format') != 'v2':

@@ -149,7 +149,18 @@ try {
     await page.click('[data-a="next"]');
     const rf = decodeURIComponent(String(await page.evaluate(() => window.__opened)));
     check(`[${vp}] 글 CTA → 기업자문 트랙 + 참고한 글 기록`, rf.includes('[기업자문]') && rf.includes('참고한 글: minimum-wage-2027') && rf.includes('인건비') && rf.includes('유입: naver_blog / referral / intel_minimum-wage-2027'), rf.slice(0, 120));
+    // 글 CTA → 캘린더(주 경로)에도 맥락 한 줄 표시 (캘린더에는 값을 넘길 수 없어 메모 붙여넣기용)
+    await page.goto(base + cta);
+    const ctxLine = await page.inputValue('#calCtxLine').catch(() => '');
+    const ctxBeforeCal = await page.evaluate(() => { const c = document.getElementById('calCtx'); const f = document.querySelector('.bk-cal iframe'); return !!(c && f && (c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING)); });
+    check(`[${vp}] 글 CTA → 캘린더 위 맥락 한 줄(트랙·주제·참고한 글)`, ctxBeforeCal && ctxLine.startsWith('[기업자문]') && ctxLine.includes('인건비') && ctxLine.includes('참고한 글 minimum-wage-2027'), ctxLine);
     await page.goto(base + '/booking');
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(base + '/booking');
+    check(`[${vp}] 직접 방문 예약: 맥락 상자 없음`, (await page.locator('#calCtx').count()) === 0);
+    await page.goto(base + '/booking?type=corp&topic=' + encodeURIComponent('<img src=x onerror=window.__x=1>주제') + '&ref=bad<ref>');
+    const xss = await page.evaluate(() => ({ x: window.__x, imgs: document.querySelectorAll('#calCtx img').length, v: document.getElementById('calCtxLine')?.value || '' }));
+    check(`[${vp}] 맥락 상자: 주소 값은 글자로만 표시(스크립트·태그 실행 없음)`, xss.x === undefined && xss.imgs === 0 && !xss.v.includes('<') && !xss.v.includes('bad'), JSON.stringify(xss));
     await page.evaluate(() => sessionStorage.clear());
 
     // 은퇴자금 계산기: 기준 예시와 경계값 (docs/CALCULATORS.md C-01)
