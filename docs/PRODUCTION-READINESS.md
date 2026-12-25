@@ -1,3 +1,18 @@
+# 2026-12-20 점검 추가 (전환 경로: Intelligence 글 → 기업자문 상담 예약)
+
+## A. 운영본 정체 — **BLOCKED (P0, 사용자 조치)**
+- 운영 https://human-mcp.pages.dev 는 11/27 빌드에 멈춰 있음. 12월 자동 게시 글(regional-growth-engine-2027, new-growth-innovation-2027 등)은 저장소에만 있고 운영 URL은 404 (이슈 #7·#9 자동 댓글로도 확인).
+- 원인 1: `CLOUDFLARE_API_TOKEN` Secret 없음 → 수동 `deploy` 12/16 실패(토큰 확인 단계), `auto-publish` 배포 단계는 매번 skipped.
+- 원인 2(이번 수정): `auto-publish` 배포 단계 조건이 단계 내부 env(`env.CF_TOKEN`)를 참조해, 토큰을 넣어도 항상 건너뛰는 구조였음 → 작업 수준 `HAS_CF_TOKEN` 으로 변경, 토큰 없을 때는 오류 표시 단계 추가.
+- 주의: 예약 실행(schedule)은 기본 브랜치 `main` 의 워크플로 파일로 돈다. 같은 수정이 `main` 에도 반영돼야 효과가 있음.
+- 마감 영향: new-growth-innovation-2027(12/30 마감), factory-automation-robot-2027(1/21 마감) 글은 배포 전까지 고객이 볼 수 없음.
+
+## B. 캘린더 경로의 맥락 유실 — 이번 수정으로 **PARTIAL → 개선**
+- 기존: 글 CTA의 트랙·주제·참고한 글은 대체 경로(메일 요청)에만 담기고, 주 경로인 Google 캘린더 예약에는 전혀 남지 않았음 → 어떤 글이 예약을 만들었는지 집계 불가.
+- 수정: 글·페이지에서 넘어온 경우 캘린더 위에 "보고 오신 내용" 한 줄 + 복사 버튼. 예약 메모 칸에 붙여 넣으면 트랙·주제·글이 예약 기록에 남음. 서버 전송·저장 없음.
+- 시험: e2e 3건 × 2 화면 추가(맥락 표시·직접 방문 시 미표시·주소 값 스크립트 실행 차단). 224/224 PASS.
+- 미검증: Google 예약 화면에 메모(질문) 칸이 실제로 설정돼 있는지(이슈 #5 설정 항목), 실기기 예약 완료·확인 메일·Meet 링크. 고객이 붙여 넣지 않으면 유실은 남음 → 주 1회 캘린더 예약 메모의 `[트랙]` 표기 비율로 측정.
+
 # Digital Branch Production Readiness Audit (2026-11-30)
 
 대상: `human-mcp-web` 브랜치 (커밋 기준), 운영 https://human-mcp.pages.dev

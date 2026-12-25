@@ -81,6 +81,10 @@ jobs:
         if: steps.gate.outputs.published != '' && env.HAS_CF_TOKEN != 'true'
         run: echo "::error::CLOUDFLARE_API_TOKEN Secret 이 없어 저장소에만 게시되고 운영 사이트에는 배포되지 않았습니다 (Settings → Secrets → Actions)"
 
+      - name: 배포 토큰 없음 경고
+        if: steps.gate.outputs.published != '' && env.HAS_CF_TOKEN != 'true'
+        run: echo "::error::CLOUDFLARE_API_TOKEN Secret 이 없어 저장소에만 게시되고 운영 사이트에는 배포되지 않았습니다 (Settings → Secrets → Actions)"
+
       - name: 운영 URL 확인·이슈 닫기
         if: steps.gate.outputs.published != ''
         run: |
