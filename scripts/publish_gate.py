@@ -15,6 +15,8 @@
   G10 속도    자동 게시는 하루 1편, 최근 7일 3편까지 (대량 생산 콘텐츠 정책 대응)
   G11 링크    (--check-links) 출처 URL 응답 확인. 공공·공식 원문(PRIMARY)이 응답하지 않으면 차단 대신 경고
               (2026-12-16 사용자 지시: GitHub 해외 러너에서 go.kr·korea.kr 접속이 막히는 문제). 그 밖의 출처는 그대로 차단
+  G12 품질검수 내부 메타데이터가 채워졌고 85점 이상, 필수 조건 HOLD 없음 (scripts/content_qa.py)
+              2026-12-26 이후 예약한 글부터 차단, 그 전에 예약한 글은 경고만
 
 빌드·정적 검사·E2E 는 이 스크립트 뒤에 npm test 로 다시 확인합니다(실패 시 워크플로가 되돌림).
 """
@@ -26,6 +28,7 @@ import os
 import pathlib
 import re
 import sys
+import types
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -67,16 +70,28 @@ def link_ok(url):
         return False
 
 
-def check(a, arts, now, holds, check_links, warns=None):
+def quality(a, meta=None):
+    """G12: (차단 사유, 경고). meta 는 시험에서만 넘김."""
+    spec = importlib.util.spec_from_file_location('content_qa', ROOT / 'scripts' / 'content_qa.py')
+    qa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(qa)
+    meta = qa.load_meta() if meta is None else meta
+    why = qa.gate_reasons(a, meta.get(a['slug']), types.SimpleNamespace(**globals()))
+    return (why, []) if qa.applies(a) else ([], [f'{w} (적용일 전 예약이라 경고만)' for w in why])
+
+
+def check(a, arts, now, holds, check_links, warns=None, meta=None):
     why = []
     warns = [] if warns is None else warns
+    q_why, q_warns = quality(a, meta)
+    warns += q_warns
     at = a.get('publish_at')
     try:
         due = datetime.datetime.strptime(at, '%Y-%m-%d %H:%M').replace(tzinfo=KST)
     except Exception:
         return ['G1 publish_at 형식 오류(YYYY-MM-DD HH:MM, KST)']
     if due > now:
-        return [f'G1 예약 시각 전 ({at} KST)']
+        return [f'G1 예약 시각 전 ({at} KST)'] + q_why  # 알림 이슈에서 유예 동안 고칠 수 있게 함께 표시
     sched = a.get('scheduled_at')
     if sched:
         s_at = datetime.datetime.strptime(sched, '%Y-%m-%d %H:%M').replace(tzinfo=KST)
@@ -122,6 +137,7 @@ def check(a, arts, now, holds, check_links, warns=None):
         why.append('G10 오늘 자동 게시 한도 도달')
     if sum((today - d).days < 7 for d in autos) >= WEEKLY_MAX:
         why.append('G10 최근 7일 자동 게시 한도 도달')
+    why += q_why
     if check_links and not why:
         bad = [u for u in srcs if not link_ok(u)]
         official = [u for u in bad if PRIMARY.match(u)]
